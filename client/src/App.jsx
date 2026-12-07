@@ -2,7 +2,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AppShell } from './components/layout/AppShell.jsx';
-import { AppBootSkeleton } from './components/common/Skeleton.jsx';
+import { AppBootSkeleton, AuthBootScreen } from './components/common/Skeleton.jsx';
+import { getToken } from './lib/api.js';
 
 import { SetupWizardPage } from './pages/auth/SetupWizardPage.jsx';
 import { LoginPage } from './pages/auth/LoginPage.jsx';
@@ -56,10 +57,20 @@ function SettingsIndexRedirect() {
 }
 
 function AppRoutes() {
-  const { user, needsSetup, loading, can } = useAuth();
+  const { user, needsSetup, loading, bootError, clearBootError, refreshAuth, can } = useAuth();
 
   if (loading) {
-    return <AppBootSkeleton />;
+    return getToken() ? <AppBootSkeleton /> : <AuthBootScreen />;
+  }
+
+  if (bootError && !user) {
+    return (
+      <AuthBootScreen
+        error={bootError}
+        onRetry={refreshAuth}
+        onContinueLogin={clearBootError}
+      />
+    );
   }
 
   if (needsSetup) {

@@ -54,10 +54,22 @@ async function dropIndexSafe(Model, indexName) {
   }
 }
 
+const META_COLLECTION = '_tyreflow_meta';
+const MIGRATION_KEY = 'multi_tenant_v2';
+
 export async function ensureMultiTenantMigration() {
-  for (const [Model, indexName] of LEGACY_UNIQUE_INDEXES) {
-    await dropIndexSafe(Model, indexName);
+  const db = BusinessProfile.db?.db;
+  if (db) {
+    const applied = await db
+      .collection(META_COLLECTION)
+      .findOne({ _id: MIGRATION_KEY }, { projection: { _id: 1 } })
+      .catch(() => null);
+    if (applied) {
+      return;
+    }
   }
+
+  await Promise.all(LEGACY_UNIQUE_INDEXES.map(([Model, indexName]) => dropIndexSafe(Model, indexName)));
 
   const missingChecks = await Promise.all(
     TENANT_MODELS.map((Model) => Model.exists({ company: { $exists: false } }))
@@ -77,12 +89,25 @@ export async function ensureMultiTenantMigration() {
   }
 
   const allModels = [BusinessProfile, ...TENANT_MODELS];
-  for (const Model of allModels) {
-    try {
-      await Model.syncIndexes();
-    } catch (err) {
-      console.warn(`[Migration] syncIndexes warning for ${Model.modelName}:`, err?.message || err);
-    }
+  await Promise.all(
+    allModels.map(async (Model) => {
+      try {
+        await Model.syncIndexes();
+      } catch (err) {
+        console.warn(`[Migration] syncIndexes warning for ${Model.modelName}:`, err?.message || err);
+      }
+    })
+  );
+
+  if (db) {
+    await db
+      .collection(META_COLLECTION)
+      .updateOne(
+        { _id: MIGRATION_KEY },
+        { $set: { _id: MIGRATION_KEY, migratedAt: new Date() } },
+        { upsert: true }
+      )
+      .catch(() => {});
   }
 }
 

@@ -36,11 +36,16 @@ async function request(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
+  const timeoutMs = options.timeoutMs ?? (isFormData || options.rawResponse ? 60000 : 15000);
+  const controller = !options.signal && typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
       method,
       headers,
+      signal: options.signal || controller?.signal,
       body: isFormData ? options.body : options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
 
@@ -71,7 +76,13 @@ async function request(path, options = {}) {
       throw err;
     }
     return data;
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Server took too long to respond. Please retry.');
+    }
+    throw err;
   } finally {
+    if (timerId) clearTimeout(timerId);
     if (isMutation) {
       clearApiCache();
     }

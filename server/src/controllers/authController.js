@@ -36,9 +36,9 @@ function sanitizeUser(user) {
  * Indicates whether first-time Owner setup is required (0 users in DB).
  */
 export const getAuthStatus = asyncHandler(async (_req, res) => {
-  const userCount = await User.countDocuments();
+  const hasUser = await User.exists({});
   res.json({
-    needsSetup: userCount === 0,
+    needsSetup: !hasUser,
   });
 });
 

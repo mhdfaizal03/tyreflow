@@ -8,11 +8,13 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [bootError, setBootError] = useState('');
 
   const refreshAuth = useCallback(async () => {
     setLoading(true);
+    setBootError('');
     try {
-      const status = await api.get('/auth/status');
+      const status = await api.get('/auth/status', { fresh: true });
       setNeedsSetup(Boolean(status.needsSetup));
       if (status.needsSetup) {
         setToken(null);
@@ -21,7 +23,7 @@ export function AuthProvider({ children }) {
         return;
       }
       if (getToken()) {
-        const me = await api.get('/auth/me');
+        const me = await api.get('/auth/me', { fresh: true });
         setUser(me.user);
         setProfile(me.profile);
       } else {
@@ -32,6 +34,8 @@ export function AuthProvider({ children }) {
         setToken(null);
         setUser(null);
         setProfile(null);
+      } else {
+        setBootError(err?.message || 'Unable to connect to TyreFlow API server.');
       }
     } finally {
       setLoading(false);
@@ -108,6 +112,8 @@ export function AuthProvider({ children }) {
         profile,
         needsSetup,
         loading,
+        bootError,
+        clearBootError: () => setBootError(''),
         login,
         setupOwner,
         registerCompany,
