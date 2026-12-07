@@ -85,3 +85,13 @@ export async function ensureMultiTenantMigration() {
     }
   }
 }
+
+export function ensureMultiTenantMigrationOnce() {
+  if (!globalThis.__tyreflowMigrationPromise) {
+    globalThis.__tyreflowMigrationPromise = ensureMultiTenantMigration().catch((err) => {
+      globalThis.__tyreflowMigrationPromise = null;
+      throw err;
+    });
+  }
+  return globalThis.__tyreflowMigrationPromise;
+}

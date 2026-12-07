@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      MONGO_URI: ${{ secrets.MONGO_URI }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install workspace dependencies
+        run: |
+          npm run install:all
+          npm --prefix mcp-app install
+
+      - name: Run syntax checks
+        run: npm run check
+
+      - name: Validate JSON configurations
+        run: |
+          node -e "const fs = require('node:fs'); for (const file of ['vercel.json', '.agents/hooks.json']) JSON.parse(fs.readFileSync(file, 'utf8'));"
+
+      - name: Build client bundle
+        run: npm run build
+
+      - name: Build MCP quick panel
+        run: npm --prefix mcp-app run build
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run MongoDB Atlas integration tests
+        if: ${{ env.MONGO_URI != '' }}
+        run: |
+          JWT_SECRET="${JWT_SECRET:-ci-integration-secret}" npm --prefix server test

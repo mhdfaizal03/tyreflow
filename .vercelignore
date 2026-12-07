@@ -1,0 +1,10 @@
+.git
+.agents
+.github
+mcp-app
+purchase
+server/backups
+.env
+server/.env
+*.log
+*.md

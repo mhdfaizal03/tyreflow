@@ -1,0 +1,39 @@
+{
+  "tyreflow-session-context": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/session-context.mjs",
+        "timeout": 10
+      }
+    ]
+  },
+  "tyreflow-safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/pre-tool-guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "tyreflow-post-edit-check": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/post-edit-check.mjs",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

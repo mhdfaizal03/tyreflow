@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -21,7 +22,11 @@ import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { runInTransaction } from '../utils/dbHelpers.js';
 import { destroyCloudinaryImage } from '../utils/cloudinary.js';
 
-const BACKUP_DIR = path.resolve(process.cwd(), process.env.BACKUP_DIR || './backups');
+const BACKUP_DIR = process.env.BACKUP_DIR
+  ? path.resolve(process.cwd(), process.env.BACKUP_DIR)
+  : process.env.VERCEL
+    ? path.join(os.tmpdir(), 'tyreflow-backups')
+    : path.resolve(process.cwd(), './backups');
 
 export const getProfile = asyncHandler(async (req, res) => {
   const profile = await BusinessProfile.findById(req.companyId).lean();
@@ -272,8 +277,6 @@ export async function generateBackupSnapshot({ companyId, type = 'Manual', user 
     throw new AppError('Business profile not found', 404);
   }
 
-  await fs.mkdir(BACKUP_DIR, { recursive: true });
-
   const payload = {
     app: 'TyreFlow ERP',
     version: '2.0.0',
@@ -302,7 +305,13 @@ export async function generateBackupSnapshot({ companyId, type = 'Manual', user 
   const fileName = `tyreflow-${companyTag}-${stamp}-${type.toLowerCase()}.json`;
   const filePath = path.join(BACKUP_DIR, fileName);
   const jsonText = JSON.stringify(payload, null, 2);
-  await fs.writeFile(filePath, jsonText, 'utf8');
+
+  try {
+    await fs.mkdir(BACKUP_DIR, { recursive: true });
+    await fs.writeFile(filePath, jsonText, 'utf8');
+  } catch (fsErr) {
+    console.warn('[Backup] Local filesystem write skipped:', fsErr?.message || fsErr);
+  }
 
   const record = await BackupRecord.create({
     company: targetCompanyId,
@@ -310,12 +319,15 @@ export async function generateBackupSnapshot({ companyId, type = 'Manual', user 
     type,
     sizeBytes: Buffer.byteLength(jsonText, 'utf8'),
     collectionCounts: counts,
+    snapshotJson: jsonText,
     status: 'Verified',
     createdBy: user?._id,
     createdByName: user?.name || 'Scheduler',
   });
 
-  return { record, filePath, jsonText };
+  const cleanRecord = record.toObject();
+  delete cleanRecord.snapshotJson;
+  return { record: cleanRecord, filePath, jsonText };
 }
 
 export const listBackups = asyncHandler(async (req, res) => {
@@ -336,8 +348,15 @@ export const createBackup = asyncHandler(async (req, res) => {
 });
 
 export const downloadBackup = asyncHandler(async (req, res) => {
-  const record = await BackupRecord.findOne({ _id: req.params.id, company: req.companyId }).lean();
+  const record = await BackupRecord.findOne({ _id: req.params.id, company: req.companyId })
+    .select('+snapshotJson')
+    .lean();
   if (!record) throw new AppError('Backup record not found', 404);
+  if (record.snapshotJson) {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="${record.fileName}"`);
+    return res.send(record.snapshotJson);
+  }
   const filePath = path.join(BACKUP_DIR, path.basename(record.fileName));
   try {
     await fs.access(filePath);
@@ -360,19 +379,25 @@ export const restoreBackup = asyncHandler(async (req, res) => {
   if (req.file?.buffer) {
     rawJson = req.file.buffer.toString('utf8');
   } else if (req.params.id) {
-    const record = await BackupRecord.findOne({ _id: req.params.id, company: req.companyId }).lean();
+    const record = await BackupRecord.findOne({ _id: req.params.id, company: req.companyId })
+      .select('+snapshotJson')
+      .lean();
     if (!record) throw new AppError('Backup record not found', 404);
-    const filePath = path.join(BACKUP_DIR, path.basename(record.fileName));
-    try {
-      rawJson = await fs.readFile(filePath, 'utf8');
-    } catch (err) {
-      if (err?.code === 'ENOENT') {
-        throw new AppError(
-          'Backup snapshot file is no longer on disk. Please upload the JSON backup file directly.',
-          404
-        );
+    if (record.snapshotJson) {
+      rawJson = record.snapshotJson;
+    } else {
+      const filePath = path.join(BACKUP_DIR, path.basename(record.fileName));
+      try {
+        rawJson = await fs.readFile(filePath, 'utf8');
+      } catch (err) {
+        if (err?.code === 'ENOENT') {
+          throw new AppError(
+            'Backup snapshot file is no longer on disk. Please upload the JSON backup file directly.',
+            404
+          );
+        }
+        throw err;
       }
-      throw err;
     }
   } else {
     throw new AppError('Please provide a backup JSON file or select a saved backup', 400);
@@ -438,4 +463,33 @@ export async function pruneExpiredBackups(retentionDays = 30, companyId = null) 
   if (expired.length > 0) {
     await BackupRecord.deleteMany({ _id: { $in: expired.map((r) => r._id) } });
   }
+}
+
+export async function runScheduledBackupsJob({ forceHourCheck = true } = {}) {
+  const profiles = await BusinessProfile.find({}).lean();
+  const now = new Date();
+  const hour = now.getHours();
+  const day = now.getDay();
+
+  let processed = 0;
+  let failed = 0;
+
+  for (const profile of profiles) {
+    if (!profile || profile.backupFrequency === 'Manual Only') continue;
+    if (forceHourCheck && profile.backupFrequency === 'Daily 09:00 PM' && hour !== 21) continue;
+    if (profile.backupFrequency === 'Weekly Sunday') {
+      if (day !== 0) continue;
+      if (forceHourCheck && hour !== 21) continue;
+    }
+    try {
+      await generateBackupSnapshot({ companyId: profile._id, type: 'Auto' });
+      await pruneExpiredBackups(profile.retentionDays || 30, profile._id);
+      processed += 1;
+    } catch (companyErr) {
+      failed += 1;
+      console.error(`[Backup] Scheduled backup failed for ${profile._id}:`, companyErr.message);
+    }
+  }
+
+  return { totalProfiles: profiles.length, processed, failed };
 }

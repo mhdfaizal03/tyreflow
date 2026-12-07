@@ -2,8 +2,11 @@ import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
 import http from 'node:http';
+import path from 'node:path';
 import mongoose from 'mongoose';
+import { BackupRecord } from '../src/models/BackupRecord.js';
 import { calculateDocumentTotals, resolveTaxType } from '../src/utils/gst.js';
 import {
   signCloudinaryParams,
@@ -930,4 +933,81 @@ test('End-to-End API Integration against MongoDB Atlas (isolated test DB)', asyn
   assert.equal(profCheck.status, 200);
   assert.equal(profCheck.data.profile.logoUrl, logoUrl);
   assert.equal(profCheck.data.profile.logoPublicId, logoPublicId);
+
+  // 25. Vercel Serverless Readiness: DB snapshotJson backup/restore without disk file, cron auth, Cache-Control headers
+  const healthRes = await fetch(`${baseUrl}/health`);
+  assert.equal(healthRes.status, 200);
+  assert.ok((healthRes.headers.get('cache-control') || '').includes('no-store'));
+  assert.ok((healthRes.headers.get('vary') || '').toLowerCase().includes('authorization'));
+
+  // Create Beta backup, verify snapshotJson is stored in MongoDB, delete local disk file, create extra product, then restore from DB snapshotJson
+  const betaSnapBkp = await apiCall('/settings/backups', { method: 'POST', token: betaToken, body: {} });
+  assert.equal(betaSnapBkp.status, 201);
+  assert.equal(betaSnapBkp.data.backup.snapshotJson, undefined);
+  const betaSnapId = betaSnapBkp.data.backup._id;
+
+  const storedBkpDoc = await BackupRecord.findById(betaSnapId).select('+snapshotJson').lean();
+  assert.ok(storedBkpDoc?.snapshotJson && storedBkpDoc.snapshotJson.includes('Beta Tyres'));
+
+  const backupFilePath = path.resolve(
+    process.cwd(),
+    process.env.BACKUP_DIR || './backups',
+    path.basename(betaSnapBkp.data.backup.fileName)
+  );
+  await fs.unlink(backupFilePath).catch(() => {});
+
+  const extraBetaProd = await apiCall('/products', {
+    method: 'POST',
+    token: betaToken,
+    body: {
+      name: 'Temp Post-Backup Tyre',
+      brand: 'CEAT',
+      tyreSize: '185/65 R15',
+      sku: 'CEAT-TEMP-BKP',
+      gstRate: 28,
+      purchaseCost: 3000,
+      sellingPrice: 4200,
+    },
+  });
+  assert.equal(extraBetaProd.status, 201);
+
+  const betaDlFromDb = await apiCall(`/settings/backups/${betaSnapId}/download`, { token: betaToken });
+  assert.equal(betaDlFromDb.status, 200);
+  assert.equal(betaDlFromDb.data.data.products.length, 1);
+
+  const betaRestoreFromDb = await apiCall(`/settings/backups/${betaSnapId}/restore`, {
+    method: 'POST',
+    token: betaToken,
+    body: {},
+  });
+  assert.equal(betaRestoreFromDb.status, 200);
+  assert.equal(betaRestoreFromDb.data.restored, true);
+
+  const betaProdsAfterRestore = await apiCall('/products', { token: betaToken });
+  assert.equal(betaProdsAfterRestore.status, 200);
+  assert.equal(betaProdsAfterRestore.data.products.length, 1);
+
+  // Cron route security: 401 on missing/bad CRON_SECRET, 200 on valid Bearer CRON_SECRET
+  const prevCronSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'test-cron-secret-xyz';
+  try {
+    const cronUnauth = await fetch(`${baseUrl}/cron/backups`);
+    assert.equal(cronUnauth.status, 401);
+
+    const cronWrong = await fetch(`${baseUrl}/cron/backups`, {
+      headers: { Authorization: 'Bearer wrong-secret' },
+    });
+    assert.equal(cronWrong.status, 401);
+
+    const cronOk = await fetch(`${baseUrl}/cron/backups`, {
+      headers: { Authorization: 'Bearer test-cron-secret-xyz' },
+    });
+    assert.equal(cronOk.status, 200);
+    const cronData = await cronOk.json();
+    assert.equal(cronData.ok, true);
+    assert.ok(cronData.processed >= 1);
+  } finally {
+    if (prevCronSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prevCronSecret;
+  }
 });

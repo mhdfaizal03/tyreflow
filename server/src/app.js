@@ -23,15 +23,39 @@ import reportRoutes from './routes/reportRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import searchRoutes from './routes/searchRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
+import cronRoutes from './routes/cronRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+
+function getCorsOrigin() {
+  const hasOriginConfig = Boolean(
+    process.env.CLIENT_URL || process.env.VERCEL_URL || process.env.VERCEL_BRANCH_URL
+  );
+  if (!hasOriginConfig) return true;
+
+  const origins = new Set(['http://localhost:5173']);
+  if (process.env.CLIENT_URL) {
+    for (const item of process.env.CLIENT_URL.split(',')) {
+      const cleaned = item.trim().replace(/\/+$/, '');
+      if (cleaned) origins.add(cleaned);
+    }
+  }
+  if (process.env.VERCEL_URL) {
+    origins.add(`https://${process.env.VERCEL_URL.trim()}`);
+  }
+  if (process.env.VERCEL_BRANCH_URL) {
+    origins.add(`https://${process.env.VERCEL_BRANCH_URL.trim()}`);
+  }
+  return Array.from(origins);
+}
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
     cors({
-      origin: process.env.CLIENT_URL ? [process.env.CLIENT_URL, 'http://localhost:5173'] : true,
+      origin: getCorsOrigin(),
       credentials: true,
     })
   );
@@ -41,6 +65,12 @@ export function createApp() {
   if (process.env.NODE_ENV !== 'test') {
     app.use(morgan('dev'));
   }
+
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('Vary', 'Authorization');
+    next();
+  });
 
   app.get('/api/v1/health', (_req, res) => {
     const dbState = mongoose.connection.readyState;
@@ -66,11 +96,12 @@ export function createApp() {
   app.use('/api/v1/settings', settingsRoutes);
   app.use('/api/v1/search', searchRoutes);
   app.use('/api/v1/uploads', uploadRoutes);
+  app.use('/api/v1/cron', cronRoutes);
 
-  // Serve built React app in production when client/dist exists
+  // Serve built React app in production when client/dist exists (non-Vercel)
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const clientDist = path.resolve(__dirname, '../../client/dist');
-  if (fs.existsSync(clientDist)) {
+  if (!process.env.VERCEL && fs.existsSync(clientDist)) {
     app.use(express.static(clientDist));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api')) return next();
