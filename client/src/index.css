@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #514EC5;
+  --color-on-primary: #FFFFFF;
+  --color-primary-hover: #3933AC;
+  --color-brand-purple: #7775ED;
+  --color-lavender-tint: #E8E8FF;
+  --color-on-lavender-tint: #101B59;
+  --color-main-bg: #F2F3FC;
+  --color-surface: #FFFFFF;
+  --color-on-surface: #222222;
+  --color-surface-subtle: #F8F8FD;
+  --color-on-surface-muted: #5E5D6B;
+  --color-table-header: #101B59;
+  --color-on-table-header: #FFFFFF;
+  --color-border: #DCDCE5;
+  --color-success: #198754;
+  --color-on-success: #FFFFFF;
+  --color-success-bg: #E9F5EF;
+  --color-on-success-bg: #115C39;
+  --color-warning: #F0AD4E;
+  --color-on-warning: #222222;
+  --color-warning-bg: #FEF5E7;
+  --color-on-warning-bg: #643F00;
+  --color-danger: #DC3545;
+  --color-on-danger: #FFFFFF;
+  --color-danger-bg: #FCEBEC;
+  --color-on-danger-bg: #93000A;
+
+  --font-display: "Red Hat Display", sans-serif;
+  --font-headline: "Red Hat Display", sans-serif;
+  --font-title: "Commissioner", sans-serif;
+  --font-body: "Commissioner", sans-serif;
+  --font-label: "Commissioner", sans-serif;
+  --font-mono: "Spline Sans Mono", monospace;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 20px;
+  --spacing-section: 24px;
+  --spacing-page-margin: 20px;
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+/* Global base typography for crisp ERP readability */
+html {
+  font-size: 16px;
+}
+
+body {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Uniform native select dropdown styling: crisp chevron alignment & balanced padding */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none' stroke='%235E5D6B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem 1rem;
+  padding-right: 2.5rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+select:not([multiple]):focus {
+  outline: none;
+  border-color: var(--color-brand-purple);
+  box-shadow: 0 0 0 1px var(--color-brand-purple);
+}
+
+select:not([multiple]):disabled {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-on-surface-muted);
+  cursor: not-allowed;
+}
+
+/* Custom typography & radius helper classes scaled for clear modern ERP UI */
+@layer utilities {
+  .rounded { border-radius: 10px; }
+  .rounded-sm { border-radius: 8px; }
+  .rounded-md { border-radius: 12px; }
+  .rounded-lg { border-radius: 16px; }
+
+  .text-headline-lg { font-size: 24px; line-height: 32px; letter-spacing: -0.2px; font-weight: 700; }
+  .text-headline-md { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .text-title-md { font-size: 16px; line-height: 24px; font-weight: 600; }
+  .text-body-md { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .text-body-sm { font-size: 13px; line-height: 18px; font-weight: 400; }
+  .text-label-lg { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .text-label-sm { font-size: 12px; line-height: 16px; letter-spacing: 0.15px; font-weight: 600; }
+  .text-mono-sm { font-size: 13px; line-height: 18px; font-weight: 500; }
+}
+
+#print-portal {
+  display: none;
+}
+
+@keyframes tyreflow-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #E8E8F8 25%, #F7F7FE 50%, #E8E8F8 75%);
+  background-size: 200% 100%;
+  animation: tyreflow-shimmer 1.45s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    background: #E8E8F8;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body.printing-doc #root {
+    display: none !important;
+  }
+  body.printing-doc #print-portal {
+    display: block !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  @page {
+    margin: 8mm;
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "tyreflow-erp",
+  "displayName": "TyreFlow Quick Panel",
+  "version": "1.0.0",
+  "description": "TyreFlow ERP quick panel for tyre stock lookup, customer dues check, daily summary, and confirmed billing actions.",
+  "suggestedPrompts": [
+    "Open the TyreFlow Quick Panel",
+    "Check stock and price for 195/65 R15 tyres",
+    "Show customers with pending dues"
+  ]
+}
