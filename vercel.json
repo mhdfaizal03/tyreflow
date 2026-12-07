@@ -1,7 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install && npm --prefix server install && npm --prefix client install",
-  "buildCommand": "npm run vercel-build",
+  "framework": null,
+  "installCommand": "npm --prefix server install --omit=dev && npm --prefix client install",
+  "buildCommand": "npm --prefix client run build",
   "outputDirectory": "client/dist",
   "functions": {
     "api/index.js": {
