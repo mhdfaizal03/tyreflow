@@ -9,7 +9,7 @@
     "start": "npm --prefix server start",
     "build": "npm --prefix client run build",
     "vercel-build": "npm --prefix client run build",
-    "check": "find api server/src server/tests -name \"*.js\" -exec node --check {} + && node --check client/vite.config.js && find .agents/scripts -name \"*.mjs\" -exec node --check {} +",
+    "check": "find server/src server/tests -name \"*.js\" -exec node --check {} + && node --check client/vite.config.js && find .agents/scripts -name \"*.mjs\" -exec node --check {} +",
     "test": "npm --prefix server test",
     "test:unit": "node --test --test-name-pattern=\"Cloudinary Utils|GST Calculation Engine\" server/tests/erp.test.js",
     "test:all": "npm --prefix server test && npm --prefix mcp-app test"

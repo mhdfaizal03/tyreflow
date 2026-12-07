@@ -10,15 +10,16 @@ description: >-
 
 Use this skill whenever preparing, configuring, verifying, or troubleshooting a Vercel deployment for TyreFlow ERP.
 
-## 1. Monorepo Architecture & Routing
+## 1. Vercel Multi-Service Architecture & Routing
 
-- **API Entry**: `api/index.js` (ESM wrapper via `api/package.json` `"type": "module"`) imports only relative `../server/src/...` modules, awaits `connectDB()` + `ensureMultiTenantMigrationOnce()`, and delegates to cached `globalThis.__tyreflowApp`.
-- **Routing (`vercel.json`)**:
-  - `/api/(.*)` rewrites to `/api/index.js` (`functions["api/index.js"].includeFiles = "server/src/**"`).
-  - All non-asset SPA routes rewrite to `/index.html`.
+- **`services.server`** (`root: "server"`, `framework: "express"`, `entrypoint: "src/vercel.js"`, `installCommand: "npm install --omit=dev"`): Exports `default app` (`express`), runs cached `connectDB()` + `ensureMultiTenantMigrationOnce()` before `globalThis.__tyreflowApp`, without calling `app.listen()`.
+- **`services.client`** (`root: "client"`, `framework: "vite"`, `installCommand: "npm install"`, `buildCommand: "npm run build"`, `outputDirectory: "dist"`): Includes `client/vercel.json` SPA rewrite for React Router routes.
+- **Public Routing (`vercel.json`)**:
+  - `/api/(.*)` -> `{ "service": "server" }`
+  - `/(.*)` -> `{ "service": "client" }`
   - `/assets/(.*)` uses immutable 1-year caching; `/index.html` and `/` use `no-cache, no-store, must-revalidate`; `/api/(.*)` uses `no-store, private` + `Vary: Authorization`.
-- **Static build**: `buildCommand` runs `npm run vercel-build` (`client/dist`).
 - **Ignore rules**: `.vercelignore` excludes `.git`, `.agents`, `.github`, `mcp-app`, `server/backups`, `.env`, `server/.env`, logs, and docs.
+- **Local emulation**: Test multi-service routing locally with `vercel dev`.
 
 ## 2. Required Environment Variables (Vercel Project Settings)
 
@@ -41,8 +42,8 @@ Set these for **Production** (and **Preview** as needed):
 
 ## 4. Pre-Deploy Verification
 
-1. Run `npm run check` (server, `api/index.js`, and `vite.config.js` syntax checks).
-2. Validate JSON syntax on `vercel.json` and `.agents/hooks.json`.
+1. Run `npm run check` (`server/src`, `server/tests`, `client/vite.config.js`, and `.agents/scripts` syntax checks).
+2. Validate JSON syntax on `vercel.json`, `client/vercel.json`, and `.agents/hooks.json`.
 3. Run `npm run build` and `npm run test:unit` (plus `npm --prefix server test` if Atlas is reachable).
 
 ## 5. Post-Deploy & Cron Verification

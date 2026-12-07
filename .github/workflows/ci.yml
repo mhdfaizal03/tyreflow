@@ -31,7 +31,7 @@ jobs:
 
       - name: Validate JSON configurations
         run: |
-          node -e "const fs = require('node:fs'); for (const file of ['vercel.json', '.agents/hooks.json']) JSON.parse(fs.readFileSync(file, 'utf8'));"
+          node -e "const fs = require('node:fs'); for (const file of ['vercel.json', 'client/vercel.json', '.agents/hooks.json']) JSON.parse(fs.readFileSync(file, 'utf8'));"
 
       - name: Build client bundle
         run: npm run build

@@ -1,6 +1,6 @@
 # TyreFlow ERP — Agent Rules & Architecture Guardrails
 
-TyreFlow ERP is a multi-tenant Tyre Shop & Fleet ERP (`api/` Vercel serverless entry + `server/` Express/Mongoose API + `client/` React/Vite SPA + `mcp-app/` MCP Quick Panel).
+TyreFlow ERP is a multi-tenant Tyre Shop & Fleet ERP using **Vercel Services** (`client/` Vite SPA + `server/` Express/Mongoose API + `mcp-app/` local MCP Quick Panel).
 
 ## 1. Multi-Tenant Isolation (Strict Invariant)
 
@@ -11,9 +11,10 @@ TyreFlow ERP is a multi-tenant Tyre Shop & Fleet ERP (`api/` Vercel serverless e
 - Load the active company profile with `BusinessProfile.findById(req.companyId)` (never `singletonKey`).
 - Pass `req.companyId` first to `nextSequence(req.companyId, prefix, session, includeYear)` and `company: req.companyId` to `recordCashBankEntry(...)` / `getLiveCashBankBalances(req.companyId)`.
 
-## 2. Vercel Serverless Rules
+## 2. Vercel Services & Serverless Rules
 
-- `api/index.js` is an ESM Vercel Function (`api/package.json` sets `"type": "module"`). It must import only relative modules from `../server/src/...` (never npm packages directly) and initialize `await connectDB()` + `await ensureMultiTenantMigrationOnce()` before invoking the cached Express app (`globalThis.__tyreflowApp`).
+- Root `vercel.json` runs in **Vercel Services** mode with `services.client` (`root: "client"`, `framework: "vite"`) and `services.server` (`root: "server"`, `framework: "express"`, `entrypoint: "src/vercel.js"`), routed via `/api/(.*)` -> `server` and `/(.*)` -> `client` (with `client/vercel.json` handling SPA fallback).
+- `server/src/vercel.js` must export `default app` (`express`), running cached `await connectDB()` + `await ensureMultiTenantMigrationOnce()` before `globalThis.__tyreflowApp`, without calling `app.listen()`.
 - `connectDB()` caches `{ conn, promise }` on `globalThis.__tyreflowMongoose`.
 - **No persistent local disk writes**: Vercel `/var/task` is read-only. Store backups in MongoDB (`BackupRecord.snapshotJson`), treat `/tmp` disk writes as non-fatal fallbacks, and upload all images directly to Cloudinary (`server/src/utils/cloudinary.js`).
 - Scheduled backups run via `GET`/`POST /api/v1/cron/backups`, authenticated via `Authorization: Bearer <CRON_SECRET>`.
@@ -26,7 +27,7 @@ TyreFlow ERP is a multi-tenant Tyre Shop & Fleet ERP (`api/` Vercel serverless e
 ## 4. SDLC Verification Gates
 
 Before marking work complete or deploying:
-1. Run `npm run check` (syntax validation across `server/src`, `server/tests`, `api/`, and `client/vite.config.js`).
+1. Run `npm run check` (syntax validation across `server/src`, `server/tests`, `client/vite.config.js`, and `.agents/scripts`).
 2. Run `npm run build` (`client` production Vite build).
 3. Run `npm run test:unit` (GST engine + Cloudinary utils unit tests), and `npm --prefix server test` when MongoDB Atlas access is available.
 4. Never commit or print secrets (`.env`, `server/.env`, `CLOUDINARY_API_SECRET`, `MONGO_URI`, `JWT_SECRET`, `CRON_SECRET`).

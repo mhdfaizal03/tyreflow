@@ -26,7 +26,7 @@ async function main() {
     const baseDir = payload?.cwd ? String(payload.cwd) : path.resolve(process.cwd(), '..');
     const resolvedPath = path.isAbsolute(rawTarget) ? rawTarget : path.resolve(baseDir, rawTarget);
     const normalized = resolvedPath.replace(/\\/g, '/');
-    const shouldCheck = /(?:^|\/)(server|api|\.agents\/scripts)\/.*\.(m?js)$/.test(normalized);
+    const shouldCheck = /(?:^|\/)(server|\.agents\/scripts)\/.*\.(m?js)$/.test(normalized);
 
     if (!shouldCheck || !fs.existsSync(resolvedPath)) {
       process.stdout.write('{}');

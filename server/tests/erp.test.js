@@ -1010,4 +1010,19 @@ test('End-to-End API Integration against MongoDB Atlas (isolated test DB)', asyn
     if (prevCronSecret === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = prevCronSecret;
   }
+
+  // Verify Vercel Express service entrypoint exports default callable app and serves /api/v1/health
+  const { default: vercelExpressApp } = await import('../src/vercel.js');
+  assert.equal(typeof vercelExpressApp, 'function');
+  const vercelServer = http.createServer(vercelExpressApp);
+  await new Promise((resolve) => vercelServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const vAddr = vercelServer.address();
+    const vRes = await fetch(`http://127.0.0.1:${vAddr.port}/api/v1/health`);
+    assert.equal(vRes.status, 200);
+    const vData = await vRes.json();
+    assert.equal(vData.ok, true);
+  } finally {
+    await new Promise((resolve) => vercelServer.close(resolve));
+  }
 });
