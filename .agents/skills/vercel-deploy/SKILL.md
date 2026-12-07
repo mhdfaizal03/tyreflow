@@ -12,7 +12,8 @@ Use this skill whenever preparing, configuring, verifying, or troubleshooting a 
 
 ## 1. Vercel Multi-Service Architecture & Routing
 
-- **`services.server`** (`root: "server"`, `framework: "express"`, `entrypoint: "src/vercel.js"`, `installCommand: "npm install --omit=dev"`): Exports `default app` (`express`), runs cached `connectDB()` + `ensureMultiTenantMigrationOnce()` before `globalThis.__tyreflowApp`, without calling `app.listen()`.
+- **Dashboard Root Directory**: Must remain **empty / blank** (repository root `/`) in **Vercel Dashboard -> Settings -> Build and Deployment**. Setting `Root Directory` to `server` or `mcp-app` breaks root `vercel.json` multi-service resolution.
+- **`services.server`** (`root: "server"`, `framework: "express"`, `entrypoint: "src/vercel.js"`, `installCommand: "npm install --omit=dev"`): Exports `default app` (`express`), runs cached `connectDB()` + `ensureMultiTenantMigrationOnce()` (`_tyreflow_meta` marker `multi_tenant_v2` avoids cold-start index scans) before `globalThis.__tyreflowApp`, without calling `app.listen()`.
 - **`services.client`** (`root: "client"`, `framework: "vite"`, `installCommand: "npm install"`, `buildCommand: "npm run build"`, `outputDirectory: "dist"`): Includes `client/vercel.json` SPA rewrite for React Router routes.
 - **Public Routing (`vercel.json`)**:
   - `/api/(.*)` -> `{ "service": "server" }`

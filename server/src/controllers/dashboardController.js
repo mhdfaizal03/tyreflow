@@ -70,29 +70,53 @@ export const getDashboardData = asyncHandler(async (req, res) => {
     suppliersOpening,
     sixMonthSales,
     sixMonthReturns,
-    fourWeekSales,
     fourWeekPurchases,
     brandSalesAgg,
     cashBank,
   ] = await Promise.all([
-    Sale.find({ company: companyId, date: { $gte: start, $lte: end }, status: { $ne: 'Cancelled' } }).lean(),
-    SalesReturn.find({ company: companyId, date: { $gte: start, $lte: end } }).lean(),
-    Purchase.find({ company: companyId, date: { $gte: start, $lte: end }, status: { $ne: 'Cancelled' } }).lean(),
-    PurchaseReturn.find({ company: companyId, date: { $gte: start, $lte: end } }).lean(),
-    Expense.find({ company: companyId, date: { $gte: start, $lte: end } }).lean(),
-    Product.find({ company: companyId, isService: false, active: true }).lean(),
+    Sale.find({ company: companyId, date: { $gte: start, $lte: end }, status: { $ne: 'Cancelled' } })
+      .select('grandTotal taxableTotal gstTotal items.costAtSale items.qty')
+      .lean(),
+    SalesReturn.find({ company: companyId, date: { $gte: start, $lte: end } })
+      .select('grandTotal taxableTotal gstTotal costTotal')
+      .lean(),
+    Purchase.find({ company: companyId, date: { $gte: start, $lte: end }, status: { $ne: 'Cancelled' } })
+      .select('grandTotal gstTotal')
+      .lean(),
+    PurchaseReturn.find({ company: companyId, date: { $gte: start, $lte: end } })
+      .select('grandTotal gstTotal')
+      .lean(),
+    Expense.find({ company: companyId, date: { $gte: start, $lte: end } })
+      .select('amount')
+      .lean(),
+    Product.find({ company: companyId, isService: false, active: true })
+      .select('currentStock purchaseCost')
+      .lean(),
     Product.find({
       company: companyId,
       isService: false,
       active: true,
       $expr: { $lte: ['$currentStock', '$minStockQty'] },
     })
+      .select('name tyreSize currentStock minStockQty')
       .sort({ currentStock: 1 })
       .limit(6)
       .lean(),
-    Sale.find({ company: companyId, status: { $ne: 'Cancelled' } }).sort({ date: -1, createdAt: -1 }).limit(5).lean(),
-    Purchase.find({ company: companyId, status: { $ne: 'Cancelled' } }).sort({ date: -1, createdAt: -1 }).limit(5).lean(),
-    Expense.find({ company: companyId }).sort({ date: -1, createdAt: -1 }).limit(5).lean(),
+    Sale.find({ company: companyId, status: { $ne: 'Cancelled' } })
+      .select('invoiceNo customerName grandTotal grossMargin status date')
+      .sort({ date: -1, createdAt: -1 })
+      .limit(5)
+      .lean(),
+    Purchase.find({ company: companyId, status: { $ne: 'Cancelled' } })
+      .select('purchaseNo supplierName grandTotal status date')
+      .sort({ date: -1, createdAt: -1 })
+      .limit(5)
+      .lean(),
+    Expense.find({ company: companyId })
+      .select('voucherNo category description amount date')
+      .sort({ date: -1, createdAt: -1 })
+      .limit(5)
+      .lean(),
     Sale.aggregate([
       { $match: { company: companyObjId, status: { $ne: 'Cancelled' }, balanceDue: { $gt: 0 } } },
       {
@@ -123,10 +147,15 @@ export const getDashboardData = asyncHandler(async (req, res) => {
     ]),
     Customer.find({ company: companyId, active: true }).select('openingBalance openingBalancePaid advanceBalance').lean(),
     Supplier.find({ company: companyId, active: true }).select('openingBalance openingBalancePaid advanceBalance').lean(),
-    Sale.find({ company: companyId, date: { $gte: sixMonthsAgo }, status: { $ne: 'Cancelled' } }).lean(),
-    SalesReturn.find({ company: companyId, date: { $gte: sixMonthsAgo } }).lean(),
-    Sale.find({ company: companyId, date: { $gte: fourWeeksAgo }, status: { $ne: 'Cancelled' } }).lean(),
-    Purchase.find({ company: companyId, date: { $gte: fourWeeksAgo }, status: { $ne: 'Cancelled' } }).lean(),
+    Sale.find({ company: companyId, date: { $gte: sixMonthsAgo }, status: { $ne: 'Cancelled' } })
+      .select('date taxableTotal grandTotal items.costAtSale items.qty')
+      .lean(),
+    SalesReturn.find({ company: companyId, date: { $gte: sixMonthsAgo } })
+      .select('date taxableTotal grandTotal costTotal')
+      .lean(),
+    Purchase.find({ company: companyId, date: { $gte: fourWeeksAgo }, status: { $ne: 'Cancelled' } })
+      .select('date grandTotal')
+      .lean(),
     Sale.aggregate([
       { $match: { company: companyObjId, date: { $gte: monthStart }, status: { $ne: 'Cancelled' } } },
       { $unwind: '$items' },
@@ -137,6 +166,8 @@ export const getDashboardData = asyncHandler(async (req, res) => {
     ]),
     getLiveCashBankBalances(companyId),
   ]);
+
+  const fourWeekSales = sixMonthSales.filter((s) => new Date(s.date) >= fourWeeksAgo);
 
   // Regular GST Sales & Return Totals
   const grossBilledSales = round2(

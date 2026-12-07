@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Icon } from '../../components/common/UI.jsx';
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, bootError, clearBootError, refreshAuth } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -39,6 +39,32 @@ export function LoginPage() {
             <p className="font-body text-body-sm text-on-surface-muted">Sign in with your staff mobile or email</p>
           </div>
         </div>
+
+        {bootError && (
+          <div className="p-3 rounded-lg bg-warning-bg text-on-warning-bg border border-warning/30 flex items-start justify-between gap-2 text-body-sm">
+            <div className="flex items-start gap-2 min-w-0">
+              <Icon name="warning" className="text-title-md shrink-0 mt-0.5" />
+              <span className="min-w-0 break-words">{bootError}</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={refreshAuth}
+                className="px-2 py-1 rounded bg-surface border border-border text-on-surface font-label text-label-sm hover:bg-surface-subtle cursor-pointer"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={clearBootError}
+                aria-label="Dismiss warning"
+                className="w-6 h-6 rounded flex items-center justify-center hover:bg-black/10 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1">

@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { api } from '../../lib/api.js';
 import { optimizeImageUrl } from '../../lib/imageUpload.js';
+import { prefetchRoute } from '../../lib/routePrefetch.js';
 import { Icon, Modal } from '../common/UI.jsx';
 import { ImageUploadField } from '../common/ImageUploadField.jsx';
-import { Shimmer } from '../common/Skeleton.jsx';
+import { KpiGridSkeleton, Shimmer, TableSkeleton } from '../common/Skeleton.jsx';
 import { WorkflowGuideModal } from '../common/WorkflowGuideModal.jsx';
 
 export function AppShell() {
@@ -292,30 +293,57 @@ export function AppShell() {
             <Link
               to="/sales/new"
               title={collapsed ? 'New Bill (POS)' : undefined}
+              onMouseEnter={() => prefetchRoute('/sales/new')}
+              onFocus={() => prefetchRoute('/sales/new')}
               className="mb-1 flex items-center justify-center gap-2 px-3 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg transition-colors"
             >
               <Icon name="point_of_sale" className="text-title-md shrink-0" />
               {!collapsed && <span className="truncate">+ New Bill (POS)</span>}
             </Link>
 
-            <NavLink to="/" end title={collapsed ? 'Dashboard' : undefined} className={navItemClass}>
+            <NavLink
+              to="/"
+              end
+              title={collapsed ? 'Dashboard' : undefined}
+              onMouseEnter={() => prefetchRoute('/')}
+              onFocus={() => prefetchRoute('/')}
+              className={navItemClass}
+            >
               <Icon name="dashboard" className="text-title-md shrink-0" />
               {!collapsed && <span className="truncate">Dashboard</span>}
             </NavLink>
 
-            <NavLink to="/sales" title={collapsed ? 'Billing' : undefined} className={navItemClass}>
+            <NavLink
+              to="/sales"
+              title={collapsed ? 'Billing' : undefined}
+              onMouseEnter={() => prefetchRoute('/sales')}
+              onFocus={() => prefetchRoute('/sales')}
+              className={navItemClass}
+            >
               <Icon name="point_of_sale" className="text-title-md shrink-0" />
               {!collapsed && <span className="truncate">Billing</span>}
             </NavLink>
 
             {can('viewPurchaseCost') && (
-              <NavLink to="/purchases" title={collapsed ? 'Purchases' : undefined} className={navItemClass}>
+              <NavLink
+                to="/purchases"
+                title={collapsed ? 'Purchases' : undefined}
+                onMouseEnter={() => prefetchRoute('/purchases')}
+                onFocus={() => prefetchRoute('/purchases')}
+                className={navItemClass}
+              >
                 <Icon name="shopping_cart" className="text-title-md shrink-0" />
                 {!collapsed && <span className="truncate">Purchases</span>}
               </NavLink>
             )}
 
-            <NavLink to="/stocks" title={collapsed ? 'Tyres & Stock' : undefined} className={inventoryNavClass}>
+            <NavLink
+              to="/stocks"
+              title={collapsed ? 'Tyres & Stock' : undefined}
+              onMouseEnter={() => prefetchRoute('/stocks')}
+              onFocus={() => prefetchRoute('/stocks')}
+              className={inventoryNavClass}
+            >
               <Icon name="tire_repair" className="text-title-md shrink-0" />
               {!collapsed && (
                 <span className="flex-1 flex items-center justify-between min-w-0 gap-2">
@@ -329,24 +357,48 @@ export function AppShell() {
               )}
             </NavLink>
 
-            <NavLink to="/customers" title={collapsed ? 'Customers' : undefined} className={navItemClass}>
+            <NavLink
+              to="/customers"
+              title={collapsed ? 'Customers' : undefined}
+              onMouseEnter={() => prefetchRoute('/customers')}
+              onFocus={() => prefetchRoute('/customers')}
+              className={navItemClass}
+            >
               <Icon name="group" className="text-title-md shrink-0" />
               {!collapsed && <span className="truncate">Customers</span>}
             </NavLink>
 
             {can('viewPurchaseCost') && (
-              <NavLink to="/suppliers" title={collapsed ? 'Suppliers' : undefined} className={navItemClass}>
+              <NavLink
+                to="/suppliers"
+                title={collapsed ? 'Suppliers' : undefined}
+                onMouseEnter={() => prefetchRoute('/suppliers')}
+                onFocus={() => prefetchRoute('/suppliers')}
+                className={navItemClass}
+              >
                 <Icon name="local_shipping" className="text-title-md shrink-0" />
                 {!collapsed && <span className="truncate">Suppliers</span>}
               </NavLink>
             )}
 
-            <NavLink to="/expenses" title={collapsed ? 'Expenses' : undefined} className={navItemClass}>
+            <NavLink
+              to="/expenses"
+              title={collapsed ? 'Expenses' : undefined}
+              onMouseEnter={() => prefetchRoute('/expenses')}
+              onFocus={() => prefetchRoute('/expenses')}
+              className={navItemClass}
+            >
               <Icon name="receipt" className="text-title-md shrink-0" />
               {!collapsed && <span className="truncate">Expenses</span>}
             </NavLink>
 
-            <NavLink to="/reports" title={collapsed ? 'Reports' : undefined} className={navItemClass}>
+            <NavLink
+              to="/reports"
+              title={collapsed ? 'Reports' : undefined}
+              onMouseEnter={() => prefetchRoute('/reports')}
+              onFocus={() => prefetchRoute('/reports')}
+              className={navItemClass}
+            >
               <Icon name="bar_chart" className="text-title-md shrink-0" />
               {!collapsed && <span className="truncate">Reports</span>}
             </NavLink>
@@ -355,6 +407,8 @@ export function AppShell() {
               <NavLink
                 to={can('manageUsers') ? '/settings/profile' : '/settings/backup'}
                 title={collapsed ? 'Settings' : undefined}
+                onMouseEnter={() => prefetchRoute(can('manageUsers') ? '/settings/profile' : '/settings/backup')}
+                onFocus={() => prefetchRoute(can('manageUsers') ? '/settings/profile' : '/settings/backup')}
                 className={settingsNavClass}
               >
                 <Icon name="settings" className="text-title-md shrink-0" />
@@ -734,7 +788,16 @@ export function AppShell() {
         </header>
 
         <main className="p-3.5 sm:p-page-margin flex-1 flex flex-col gap-gutter-lg">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="flex flex-col gap-gutter-lg">
+                <KpiGridSkeleton count={4} />
+                <TableSkeleton columns={['Loading', 'Details', 'Status', 'Value']} rows={4} />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

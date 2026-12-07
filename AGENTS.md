@@ -18,11 +18,13 @@ TyreFlow ERP is a multi-tenant Tyre Shop & Fleet ERP using **Vercel Services** (
 - `connectDB()` caches `{ conn, promise }` on `globalThis.__tyreflowMongoose`.
 - **No persistent local disk writes**: Vercel `/var/task` is read-only. Store backups in MongoDB (`BackupRecord.snapshotJson`), treat `/tmp` disk writes as non-fatal fallbacks, and upload all images directly to Cloudinary (`server/src/utils/cloudinary.js`).
 - Scheduled backups run via `GET`/`POST /api/v1/cron/backups`, authenticated via `Authorization: Bearer <CRON_SECRET>`.
+- Keep `ensureMultiTenantMigration()` gated by `_tyreflow_meta` (`multi_tenant_v2`) so serverless cold starts stay single-query fast; bump the key only when schema indexes change.
 
 ## 3. HTTP & Client Cache Rules
 
 - All `/api/*` responses must carry `Cache-Control: no-store, private` and `Vary: Authorization` so CDN/browser caches never leak tenant data across logins.
 - `client/src/lib/api.js` deduplicates concurrent `GET` requests and caches short-TTL `GET` reads keyed by token + path. Any `POST`/`PUT`/`PATCH`/`DELETE`, `setToken(...)`, or `tyreflow:unauthorized` must invoke `clearApiCache()`.
+- Keep `client/src/App.jsx` pages lazy-loaded via `React.lazy`, never block unauthenticated initial visits behind full-dashboard skeletons, and clear `tyreflow_session_hint` alongside `clearApiCache()` on logout/`401`.
 
 ## 4. SDLC Verification Gates
 

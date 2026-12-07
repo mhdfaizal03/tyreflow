@@ -1,45 +1,47 @@
+import { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { AppBootSkeleton, AuthBootScreen } from './components/common/Skeleton.jsx';
 import { getToken } from './lib/api.js';
+import { lazyNamed, pageLoaders } from './lib/routePrefetch.js';
 
-import { SetupWizardPage } from './pages/auth/SetupWizardPage.jsx';
-import { LoginPage } from './pages/auth/LoginPage.jsx';
-import { DashboardPage } from './pages/dashboard/DashboardPage.jsx';
+const SetupWizardPage = lazyNamed(pageLoaders['/setup'], 'SetupWizardPage');
+const LoginPage = lazyNamed(pageLoaders['/login'], 'LoginPage');
+const DashboardPage = lazyNamed(pageLoaders['/'], 'DashboardPage');
 
-import { NewSalePage } from './pages/sales/NewSalePage.jsx';
-import { AllSalesPage } from './pages/sales/AllSalesPage.jsx';
-import { SalesReturnPage } from './pages/sales/SalesReturnPage.jsx';
+const NewSalePage = lazyNamed(pageLoaders['/sales/new'], 'NewSalePage');
+const AllSalesPage = lazyNamed(pageLoaders['/sales'], 'AllSalesPage');
+const SalesReturnPage = lazyNamed(pageLoaders['/sales/returns'], 'SalesReturnPage');
 
-import { NewPurchasePage } from './pages/purchases/NewPurchasePage.jsx';
-import { AllPurchasesPage } from './pages/purchases/AllPurchasesPage.jsx';
-import { PurchaseReturnPage } from './pages/purchases/PurchaseReturnPage.jsx';
+const NewPurchasePage = lazyNamed(pageLoaders['/purchases/new'], 'NewPurchasePage');
+const AllPurchasesPage = lazyNamed(pageLoaders['/purchases'], 'AllPurchasesPage');
+const PurchaseReturnPage = lazyNamed(pageLoaders['/purchases/returns'], 'PurchaseReturnPage');
 
-import { ProductListPage } from './pages/products/ProductListPage.jsx';
-import { ProductFormPage } from './pages/products/ProductFormPage.jsx';
-import { LowStockPage } from './pages/products/LowStockPage.jsx';
+const ProductListPage = lazyNamed(pageLoaders['/products'], 'ProductListPage');
+const ProductFormPage = lazyNamed(pageLoaders['/products/new'], 'ProductFormPage');
+const LowStockPage = lazyNamed(pageLoaders['/products/low-stock'], 'LowStockPage');
 
-import { CurrentStockPage } from './pages/stocks/CurrentStockPage.jsx';
-import { StockAdjustmentPage } from './pages/stocks/StockAdjustmentPage.jsx';
-import { StockHistoryPage } from './pages/stocks/StockHistoryPage.jsx';
+const CurrentStockPage = lazyNamed(pageLoaders['/stocks'], 'CurrentStockPage');
+const StockAdjustmentPage = lazyNamed(pageLoaders['/stocks/adjustments'], 'StockAdjustmentPage');
+const StockHistoryPage = lazyNamed(pageLoaders['/stocks/history'], 'StockHistoryPage');
 
-import { CustomersPage } from './pages/customers/CustomersPage.jsx';
-import { CustomerSummaryPage } from './pages/customers/CustomerSummaryPage.jsx';
-import { CustomerDetailPage } from './pages/customers/CustomerDetailPage.jsx';
+const CustomersPage = lazyNamed(pageLoaders['/customers'], 'CustomersPage');
+const CustomerSummaryPage = lazyNamed(pageLoaders['/customers/summary'], 'CustomerSummaryPage');
+const CustomerDetailPage = lazyNamed(pageLoaders['/customers/detail'], 'CustomerDetailPage');
 
-import { SuppliersPage } from './pages/suppliers/SuppliersPage.jsx';
-import { SupplierDetailPage } from './pages/suppliers/SupplierDetailPage.jsx';
+const SuppliersPage = lazyNamed(pageLoaders['/suppliers'], 'SuppliersPage');
+const SupplierDetailPage = lazyNamed(pageLoaders['/suppliers/detail'], 'SupplierDetailPage');
 
-import { ExpensesPage } from './pages/expenses/ExpensesPage.jsx';
-import { ReportsPage } from './pages/reports/ReportsPage.jsx';
+const ExpensesPage = lazyNamed(pageLoaders['/expenses'], 'ExpensesPage');
+const ReportsPage = lazyNamed(pageLoaders['/reports'], 'ReportsPage');
 
-import { SettingsLayout } from './pages/settings/SettingsLayout.jsx';
-import { BusinessProfileTab } from './pages/settings/BusinessProfileTab.jsx';
-import { InvoicePrinterTab } from './pages/settings/InvoicePrinterTab.jsx';
-import { UsersPermissionsTab } from './pages/settings/UsersPermissionsTab.jsx';
-import { BackupRestoreTab } from './pages/settings/BackupRestoreTab.jsx';
+const SettingsLayout = lazyNamed(pageLoaders['/settings'], 'SettingsLayout');
+const BusinessProfileTab = lazyNamed(pageLoaders['/settings/profile'], 'BusinessProfileTab');
+const InvoicePrinterTab = lazyNamed(pageLoaders['/settings/invoice'], 'InvoicePrinterTab');
+const UsersPermissionsTab = lazyNamed(pageLoaders['/settings/users'], 'UsersPermissionsTab');
+const BackupRestoreTab = lazyNamed(pageLoaders['/settings/backup'], 'BackupRestoreTab');
 
 function RequirePerm({ perm, children }) {
   const { can } = useAuth();
@@ -60,10 +62,10 @@ function AppRoutes() {
   const { user, needsSetup, loading, bootError, clearBootError, refreshAuth, can } = useAuth();
 
   if (loading) {
-    return getToken() ? <AppBootSkeleton /> : <AuthBootScreen />;
+    return <AppBootSkeleton />;
   }
 
-  if (bootError && !user) {
+  if (bootError && !user && getToken()) {
     return (
       <AuthBootScreen
         error={bootError}
@@ -75,20 +77,24 @@ function AppRoutes() {
 
   if (needsSetup) {
     return (
-      <Routes>
-        <Route path="/setup" element={<SetupWizardPage mode="setup" />} />
-        <Route path="*" element={<Navigate to="/setup" replace />} />
-      </Routes>
+      <Suspense fallback={<AuthBootScreen />}>
+        <Routes>
+          <Route path="/setup" element={<SetupWizardPage mode="setup" />} />
+          <Route path="*" element={<Navigate to="/setup" replace />} />
+        </Routes>
+      </Suspense>
     );
   }
 
   if (!user) {
     return (
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<SetupWizardPage mode="register" />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+      <Suspense fallback={<AuthBootScreen />}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<SetupWizardPage mode="register" />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Suspense>
     );
   }
 
