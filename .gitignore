@@ -5,3 +5,4 @@ client/dist/
 server/backups/
 .DS_Store
 *.log
+.vercel

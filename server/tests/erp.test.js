@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { BackupRecord } from '../src/models/BackupRecord.js';
 import { calculateDocumentTotals, resolveTaxType } from '../src/utils/gst.js';
@@ -91,6 +92,42 @@ test('Cloudinary Utils — Deterministic Signing & Delivery Transforms', () => {
   assert.equal(applyDeliveryTransforms('/uploads/logo.png'), '/uploads/logo.png');
   assert.equal(optimizeDeliveryUrl(''), '');
   assert.equal(optimizeDeliveryUrl(null), null);
+});
+
+test('Vercel Services — Root config routes /api, /assets, static files, and SPA /index.html fallback', async () => {
+  const rootVercelPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../vercel.json');
+  const raw = await fs.readFile(rootVercelPath, 'utf8');
+  const cfg = JSON.parse(raw);
+
+  assert.equal(cfg.services?.client?.root, 'client');
+  assert.equal(cfg.services?.client?.framework, 'vite');
+  assert.equal(cfg.services?.server?.root, 'server');
+  assert.equal(cfg.services?.server?.framework, 'express');
+  assert.equal(cfg.services?.server?.entrypoint, 'src/vercel.js');
+
+  assert.equal(cfg.rewrites?.length, 4);
+  assert.deepEqual(cfg.rewrites[0], { source: '/api/(.*)', destination: { service: 'server' } });
+  assert.deepEqual(cfg.rewrites[1], { source: '/assets/(.*)', destination: { service: 'client' } });
+  assert.equal(
+    cfg.rewrites[2].source,
+    '/(.*\\.(?:js|css|svg|png|jpg|jpeg|webp|ico|woff2?|json|txt|map))'
+  );
+  assert.deepEqual(cfg.rewrites[2].destination, { service: 'client' });
+  assert.deepEqual(cfg.rewrites[3], {
+    source: '/(.*)',
+    destination: { service: 'client', path: '/index.html' },
+  });
+
+  const headerSources = new Map((cfg.headers || []).map((h) => [h.source, h.headers]));
+  assert.ok(headerSources.has('/assets/(.*)'));
+  assert.ok(headerSources.has('/index.html'));
+  assert.ok(headerSources.has('/'));
+  assert.ok(headerSources.has('/((?!api/|assets/).*)'));
+  assert.ok(headerSources.has('/api/(.*)'));
+  assert.equal(
+    headerSources.get('/((?!api/|assets/).*)')?.[0]?.value,
+    'no-cache, no-store, must-revalidate'
+  );
 });
 
 test('End-to-End API Integration against MongoDB Atlas (isolated test DB)', async (t) => {

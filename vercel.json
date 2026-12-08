@@ -21,8 +21,16 @@
       "destination": { "service": "server" }
     },
     {
-      "source": "/(.*)",
+      "source": "/assets/(.*)",
       "destination": { "service": "client" }
+    },
+    {
+      "source": "/(.*\\.(?:js|css|svg|png|jpg|jpeg|webp|ico|woff2?|json|txt|map))",
+      "destination": { "service": "client" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "client", "path": "/index.html" }
     }
   ],
   "headers": [
@@ -46,6 +54,15 @@
     },
     {
       "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/((?!api/|assets/).*)",
       "headers": [
         {
           "key": "Cache-Control",

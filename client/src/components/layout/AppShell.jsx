@@ -7,6 +7,7 @@ import { optimizeImageUrl } from '../../lib/imageUpload.js';
 import { prefetchRoute } from '../../lib/routePrefetch.js';
 import { Icon, Modal } from '../common/UI.jsx';
 import { ImageUploadField } from '../common/ImageUploadField.jsx';
+import { RouteErrorBoundary } from '../common/RouteErrorBoundary.jsx';
 import { KpiGridSkeleton, Shimmer, TableSkeleton } from '../common/Skeleton.jsx';
 import { WorkflowGuideModal } from '../common/WorkflowGuideModal.jsx';
 
@@ -788,16 +789,18 @@ export function AppShell() {
         </header>
 
         <main className="p-3.5 sm:p-page-margin flex-1 flex flex-col gap-gutter-lg">
-          <Suspense
-            fallback={
-              <div className="flex flex-col gap-gutter-lg">
-                <KpiGridSkeleton count={4} />
-                <TableSkeleton columns={['Loading', 'Details', 'Status', 'Value']} rows={4} />
-              </div>
-            }
-          >
-            <Outlet />
-          </Suspense>
+          <RouteErrorBoundary resetKey={location.pathname}>
+            <Suspense
+              fallback={
+                <div className="flex flex-col gap-gutter-lg">
+                  <KpiGridSkeleton count={4} />
+                  <TableSkeleton columns={['Loading', 'Details', 'Status', 'Value']} rows={4} />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
+          </RouteErrorBoundary>
         </main>
       </div>
 

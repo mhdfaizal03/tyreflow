@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AppShell } from './components/layout/AppShell.jsx';
+import { RouteErrorBoundary } from './components/common/RouteErrorBoundary.jsx';
 import { AppBootSkeleton, AuthBootScreen } from './components/common/Skeleton.jsx';
 import { getToken } from './lib/api.js';
 import { lazyNamed, pageLoaders } from './lib/routePrefetch.js';
@@ -77,24 +78,28 @@ function AppRoutes() {
 
   if (needsSetup) {
     return (
-      <Suspense fallback={<AuthBootScreen />}>
-        <Routes>
-          <Route path="/setup" element={<SetupWizardPage mode="setup" />} />
-          <Route path="*" element={<Navigate to="/setup" replace />} />
-        </Routes>
-      </Suspense>
+      <RouteErrorBoundary>
+        <Suspense fallback={<AuthBootScreen />}>
+          <Routes>
+            <Route path="/setup" element={<SetupWizardPage mode="setup" />} />
+            <Route path="*" element={<Navigate to="/setup" replace />} />
+          </Routes>
+        </Suspense>
+      </RouteErrorBoundary>
     );
   }
 
   if (!user) {
     return (
-      <Suspense fallback={<AuthBootScreen />}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<SetupWizardPage mode="register" />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-      </Suspense>
+      <RouteErrorBoundary>
+        <Suspense fallback={<AuthBootScreen />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<SetupWizardPage mode="register" />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </Suspense>
+      </RouteErrorBoundary>
     );
   }
 
